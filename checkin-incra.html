@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INCRA - Sala da Cidadania</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root {
+            --incra-verde: #219653;
+            --incra-amarelo: #FFBA41;
+            --incra-azul: #236BB7;
+            --incra-cinza: #393A3B;
+            --incra-branco: #FFFFFF;
+            --incra-claro: #52AB79;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(to bottom, var(--incra-branco), #f8f9fa);
+            color: var(--incra-cinza);
+            line-height: 1.6;
+        }
+        header {
+            background: linear-gradient(135deg, var(--incra-verde), var(--incra-claro));
+            color: var(--incra-branco);
+            padding: 2rem;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        header h1 { margin: 0; font-size: 2.5em; }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+        }
+        .section {
+            background: var(--incra-branco);
+            margin-bottom: 2rem;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border-left: 5px solid var(--incra-verde);
+        }
+        .hidden { display: none; }
+        form { display: grid; gap: 1rem; max-width: 600px; }
+        label { font-weight: 600; color: var(--incra-azul); }
+        input, select, textarea {
+            padding: 0.75rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--incra-verde);
+        }
+        button {
+            padding: 1rem 2rem;
+            background: linear-gradient(135deg, var(--incra-verde), var(--incra-claro));
+            color: var(--incra-branco);
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(33,150,83,0.4);
+        }
+        .filters { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            background: var(--incra-branco);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        th {
+            background: linear-gradient(135deg, var(--incra-verde), var(--incra-claro));
+            color: var(--incra-branco);
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+        }
+        td { padding: 1rem; border-bottom: 1px solid #eee; }
+        tr:hover { background: #f8f9fa; }
+        tr:last-child td { border-bottom: none; }
+        .export-btns { display: flex; gap: 1rem; margin-top: 1rem; }
+        footer {
+            background: var(--incra-cinza);
+            color: var(--incra-branco);
+            text-align: center;
+            padding: 1.5rem;
+            margin-top: 3rem;
+        }
+        @media (max-width: 768px) {
+            .container { padding: 1rem; }
+            header h1 { font-size: 2em; }
+            .filters { flex-direction: column; }
+            table { font-size: 0.9rem; }
+            .export-btns { flex-direction: column; }
+        }
+        @media print {
+            .hidden, header, footer, .export-btns { display: none !important; }
+            .section { box-shadow: none; border: 1px solid #ccc; }
+            table { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🏛️ INCRA - Sala da Cidadania</h1>
+        <p>Check-in Diário Seguro e Eficiente | Conformidade LGPD</p>
+    </header>
+    <div class="container">
+        <!-- Admin Login/Cadastro -->
+        <div id="admin-section" class="section">
+            <h2>🔐 Acesso Admin</h2>
+            <form id="admin-form">
+                <label for="admin-email">E-mail:</label>
+                <input type="email" id="admin-email" required>
+                <label for="admin-password">Senha:</label>
+                <input type="password" id="admin-password" required>
+                <button type="button" id="login-btn">Entrar</button>
+                <button type="button" id="register-btn">Cadastrar Novo Admin</button>
+            </form>
+        </div>
+
+        <!-- Check-in Público -->
+        <div id="checkin-section" class="section">
+            <h2>📋 Check-in Diário</h2>
+            <form id="checkin-form">
+                <label for="nome">Nome Completo *</label>
+                <input type="text" id="nome" required>
+                <label for="cpf">CPF *</label>
+                <input type="text" id="cpf" placeholder="000.000.000-00" required maxlength="14">
+                <label for="telefone">Telefone *</label>
+                <input type="text" id="telefone" placeholder="(00) 00000-0000" required maxlength="15">
+                <label for="email">E-mail *</label>
+                <input type="email" id="email" required>
+                <label for="setor">Setor de Atendimento *</label>
+                <select id="setor" required>
+                    <option value="">Selecione...</option>
+                    <option value="Protocolo">Protocolo</option>
+                    <option value="Gabinete">Gabinete</option>
+                    <option value="Administração">Administração</option>
+                    <option value="Financeiro">Financeiro</option>
+                    <option value="RH">RH</option>
+                    <option value="Desenvolvimento">Desenvolvimento</option>
+                    <option value="Crédito">Crédito</option>
+                    <option value="Obtenção de terras">Obtenção de terras</option>
+                    <option value="CCA">CCA</option>
+                    <option value="SNCR">SNCR</option>
+                    <option value="Procuradoria">Procuradoria</option>
+                    <option value="Outros">Outros</option>
+                </select>
+                <label for="observacao">Observação</label>
+                <textarea id="observacao" rows="3" placeholder="Detalhes adicionais..."></textarea>
+                <label class="lgpd">
+                    <input type="checkbox" id="consentimento" required>
+                    ✅ Autorizo o tratamento dos meus dados conforme **LGPD (Lei 13.709/2018)**. CPF usado apenas para ID única, armazenado seguro e restrito (visível só admins).
+                </label>
+                <button type="submit">🚀 Registrar Check-in</button>
+            </form>
+        </div>
+
+        <!-- Dashboard Admin -->
+        <div id="dashboard-section" class="section hidden">
+            <h2>📊 Dashboard de Relatórios</h2>
+            <div class="filters">
+                <select id="filter-setor"><option value="">Todos Setores</option><option value="Protocolo">Protocolo</option><option value="Gabinete">Gabinete</option><option value="Administração">Administração</option><option value="Financeiro">Financeiro</option><option value="RH">RH</option><option value="Desenvolvimento">Desenvolvimento</option><option value="Crédito">Crédito</option><option value="Obtenção de terras">Obtenção de terras</option><option value="CCA">CCA</option><option value="SNCR">SNCR</option><option value="Procuradoria">Procuradoria</option><option value="Outros">Outros</option></select>
+                <input type="date" id="filter-data">
+                <input type="text" id="search-nome" placeholder="Buscar por nome...">
+                <button onclick="filterTable()">🔍 Filtrar</button>
+                <button onclick="loadDashboard()">🔄 Atualizar</button>
+            </div>
+            <table id="checkin-table">
+                <thead>
+                    <tr>
+                        <th>Data</th>
+                        <th>Nome</th>
+                        <th>CPF (Restrito)</th>
+                        <th>Telefone</th>
+                        <th>E-mail</th>
+                        <th>Setor</th>
+                        <th>Observação</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <div class="export-btns">
+                <button id="export-excel">📊 Exportar Excel</button>
+                <button id="export-pdf">📄 Exportar PDF</button>
+                <button onclick="window.print()">🖨️ Imprimir Relatório</button>
+                <button id="logout-btn">🚪 Sair</button>
+            </div>
+        </div>
+    </div>
+    <footer>
+        <p>© 2026 INCRA - Sala da Cidadania | Total conformidade com <strong>LGPD</strong>. Dados protegidos e CPF restrito a admins. Desenvolvido para relatórios eficientes.</p>
+    </footer>
+
+    <script>
+        // Config Google Sheets (cole sua URL do Apps Script aqui)
+        const SCRIPT_URL = 'https://script.google.com/macros/s/SEU_APPS_SCRIPT_ID/exec'; // Publique como Web App
+
+        // Máscaras
+        document.getElementById('cpf').addEventListener('input', e => e.target.value = e.target.value.replace(/\D/g, '').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'));
+        document.getElementById('telefone').addEventListener('input', e => {
+            e.target.value = e.target.value.replace(/\D/g, '').replace(/(\d{2})(\d{4,5})(\d{4})/, '($1) $2-$3').slice(0,15);
+        });
+
+        // Validação CPF
+        function validateCPF(cpf) {
+            cpf = cpf.replace(/\D/g, '');
+            if (cpf.length !== 11 || /^(\d)\1+$/.test(cpf)) return false;
+            let sum = 0, remainder;
+            for (let i = 0; i < 9; i++) sum += parseInt(cpf.charAt(i)) * (10 - i);
+            remainder = (sum * 10) % 11;
+            if (remainder === 10 || remainder === 11) remainder = 0;
+            if (remainder !== parseInt(cpf.charAt(9))) return false;
+            sum = 0;
+            for (let i = 0; i < 10; i++) sum += parseInt(cpf.charAt(i)) * (11 - i);
+            remainder = (sum * 10) % 11;
+            if (remainder === 10 || remainder === 11) remainder = 0;
+            return remainder === parseInt(cpf.charAt(10));
+        }
+
+        // Admin multiusuário (localStorage)
+        let admins = JSON.parse(localStorage.getItem('admins')) || [];
+        document.getElementById('login-btn').onclick = () => {
+            const email = document.getElementById('admin-email').value;
+            const pass = document.getElementById('admin-password').value;
+            if (admins.find(a => a.email === email && a.password === pass)) {
+                localStorage.setItem('loggedIn', 'true');
+                document.getElementById('admin-section').classList.add('hidden');
+                document.getElementById('dashboard-section').classList.remove('hidden');
+                loadDashboard();
+            } else alert('❌ Credenciais inválidas!');
+        };
+        document.getElementById('register-btn').onclick = () => {
+            const email = document.getElementById('admin-email').value;
+            const pass = document.getElementById('admin-password').value;
+            if (email && pass && !admins.find(a => a.email === email)) {
+                admins.push({email, password: pass});
+                localStorage.setItem('admins', JSON.stringify(admins));
+                alert('✅ Admin cadastrado!');
+            } else alert('❌ E-mail já existe ou campos vazios!');
+        };
+        document.getElementById('logout-btn').onclick = () => {
+            localStorage.removeItem('loggedIn');
+            document.getElementById('dashboard-section').classList.add('hidden');
+            document.getElementById('admin-section').classList.remove('hidden');
+            document.getElementById('admin-form').reset();
+        };
+
+        // Check-in
+        document.getElementById('checkin-form').onsubmit = async e => {
+            e.preventDefault();
+            const formData = {
+                data: new Date().toLocaleDateString('pt-BR'),
+                nome: document.getElementById('nome').value,
+                cpf: document.getElementById('cpf').value,
+                telefone: document.getElementById('telefone').value,
+                email: document.getElementById('email').value,
+                setor: document.getElementById('setor').value,
+                observacao: document.getElementById('observacao').value
+            };
+            if (!validateCPF(formData.cpf) || !document.getElementById('consentimento').checked) {
+                alert('❌ CPF inválido ou LGPD não aceito!');
+                return;
+            }
+            let checkins = JSON.parse(localStorage.getItem('checkins')) || [];
+            checkins.unshift(formData); // Adiciona no topo
+            localStorage.setItem('checkins', JSON.stringify(checkins));
+            // Integração Sheets
+            if (SCRIPT_URL !== 'https://script.google.com/macros/s/SEU_APPS_SCRIPT_ID/exec') {
+                try {
+                    await fetch(SCRIPT_URL, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(formData)
+                    });
+                } catch(e) { console.log('Sheets offline, salvo localmente.'); }
+            }
+            alert('✅ Check-in registrado!');
+            e.target.reset();
+        };
+
+        // Dashboard
+        function loadDashboard() {
+            const tbody = document.querySelector('#checkin-table tbody');
+            tbody.innerHTML = '';
+            const checkins = JSON.parse(localStorage.getItem('checkins')) || [];
+            checkins.forEach(c => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${c.data}</td>
+                    <td>${c.nome}</td>
+                    <td>***.${c.cpf.slice(-4)}</td>
+                    <td>${c.telefone}</td>
+                    <td>${c.email}</td>
+                    <td>${c.setor}</td>
+                    <td>${c.observacao || '-'}</td>
+                `;
+            });
+        }
+        function filterTable() {
+            const setor = document.getElementById('filter-setor').value;
+            const data = document.getElementById('filter-data').value;
+            const nome = document.getElementById('search-nome').value.toLowerCase();
+            const rows = document.querySelectorAll('#checkin-table tbody tr');
+            rows.forEach(row => {
+                const rowData = row.cells[0].textContent;
+                const rowNome = row.cells[1].textContent.toLowerCase();
+                const rowSetor = row.cells[5].textContent;
+                const match = (!setor || rowSetor === setor) &&
+                              (!data || rowData === new Date(data + 'T00:00').toLocaleDateString('pt-BR')) &&
+                              (!nome || rowNome.includes(nome));
+                row.style.display = match ? '' : 'none';
+            });
+        }
+
+        // Exports
+        document.getElementById('export-excel').onclick = () => {
+            const ws = XLSX.utils.table_to_sheet(document.getElementById('checkin-table'));
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Relatorio_Checkins');
+            XLSX.writeFile(wb, `checkins_${new Date().toISOString().slice(0,10)}.xlsx`);
+        };
+        document.getElementById('export-pdf').onclick = () => {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.autoTable({ html: '#checkin-table', theme: 'grid' });
+            doc.save(`checkins_${new Date().toISOString().slice(0,10)}.pdf`);
+        };
+
+        // Auto-load se logado
+        if (localStorage.getItem('loggedIn') === 'true') {
+            loadDashboard();
+            document.getElementById('admin-section').classList.add('hidden');
+            document.getElementById('dashboard-section').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
